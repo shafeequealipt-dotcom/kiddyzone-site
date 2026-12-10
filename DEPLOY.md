@@ -1,5 +1,23 @@
 # Going live
 
+## Paused (since 2026-12-11, until the client pays)
+
+Everything is switched off but kept, so it can come back as it was:
+
+- **Website:** nginx serves `deploy/nginx-kiddyzone.in.paused.conf`, which answers every request with a 503 "paused, payment pending" page (`deploy/paused.html`, installed at `/var/www/kiddyzone-paused/index.html`). The real site files are still in `/var/www/kiddyzone`, the live config is backed up at `/etc/nginx/kiddyzone.in.live.bak`, and the SSL certificate keeps renewing.
+- **Blog agent:** `kiddyzone-agent.timer` is disabled and stopped. Code, keys and topic queue are untouched.
+- **Deploys:** the GitHub "Build & deploy" workflow is disabled, so pushes and the daily run do nothing.
+
+To resume:
+
+```bash
+ssh oracle-billing 'sudo cp /etc/nginx/kiddyzone.in.live.bak /etc/nginx/sites-available/kiddyzone.in && sudo nginx -t && sudo systemctl reload nginx'
+gh workflow enable "Build & deploy" -R shafeequealipt-dotcom/kiddyzone-site
+gh workflow run "Build & deploy" -R shafeequealipt-dotcom/kiddyzone-site
+ssh oracle-billing 'sudo systemctl enable --now kiddyzone-agent.timer'
+```
+
+
 Each step needs the owner's go-ahead.
 
 **Done (2026-11-06):** domain `kiddyzone.in` bought (GoDaddy) and set in `store.json`; site uploaded by hand to `/var/www/kiddyzone` on the Oracle VM (`ssh oracle-billing`, 68.233.109.57); nginx config from `deploy/nginx-kiddyzone.in.conf` installed as `/etc/nginx/sites-available/kiddyzone.in`. GoDaddy DNS: A `@` → 68.233.109.57, CNAME `www` → `kiddyzone.in.`. HTTPS by certbot (auto-renews, dry run passed); www and http redirect to https://kiddyzone.in. **Live since 2026-11-06.** Repo: https://github.com/shafeequealipt-dotcom/kiddyzone-site (public). Every push to `main` builds and deploys via GitHub Actions as the server user `kzdeploy` (no sudo, owns only `/var/www/kiddyzone`, key in the `SSH_PRIVATE_KEY` repo secret). Steps 2–5 below are done. Blog agent: code in `/opt/kiddyzone-agent` (owned by server user `kzagent`, no sudo), site clone `/opt/kiddyzone-site`, pushes with a write deploy key (repo Settings → Deploy keys, revoke there). Keys in root-only `/etc/kiddyzone-agent.env`. Timer `kiddyzone-agent.timer` runs daily 09:00–12:00 IST; logs: `sudo journalctl -u kiddyzone-agent`. The server's `/opt/kiddyzone-agent/topics.md` is the live topic queue; the local copy is not synced.
